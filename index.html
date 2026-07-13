@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>지역별 정전 발생 현상 시각화 대시보드</title>
-    <!-- Chart.js 라이브러리 로드 -->
+    <!-- Chart.js 라이브러리 (CDN을 통해 브라우저가 직접 로드) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
@@ -16,7 +16,7 @@
         }
 
         body {
-            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
             background-color: var(--bg-color);
             color: var(--text-color);
             margin: 0;
@@ -53,7 +53,7 @@
         .card {
             background: var(--card-bg);
             border-radius: 12px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
             padding: 24px;
             border: 1px solid var(--border-color);
         }
@@ -63,9 +63,6 @@
             font-weight: 600;
             margin-top: 0;
             margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
         }
 
         .chart-container {
@@ -74,7 +71,6 @@
             width: 100%;
         }
 
-        /* 테이블 스타일 정의 */
         .table-responsive {
             overflow-x: auto;
         }
@@ -107,7 +103,6 @@
             text-align: right;
         }
 
-        /* 로딩 애니메이션 및 에러 메시지 */
         #loading {
             text-align: center;
             font-size: 1.2rem;
@@ -139,7 +134,7 @@
     <div id="loading">데이터를 로드하고 있습니다...</div>
 
     <div class="grid-layout" id="main-content" style="display: none;">
-        <!-- 차트 영역 -->
+        <!-- 그래프 영역 -->
         <div class="card">
             <div class="card-title">📊 본부별 정전 건수 비교 차트</div>
             <div class="chart-container">
@@ -147,7 +142,7 @@
             </div>
         </div>
 
-        <!-- 데이터 테이블 영역 -->
+        <!-- 표 영역 -->
         <div class="card">
             <div class="card-title">📋 정전 통계 데이터 상세</div>
             <div class="table-responsive">
@@ -161,7 +156,7 @@
                         </tr>
                     </thead>
                     <tbody id="table-body">
-                        <!-- 자바스크립트로 데이터가 삽입됩니다. -->
+                        <!-- 자바스크립트가 데이터를 파싱해 여기에 행을 추가합니다 -->
                     </tbody>
                 </table>
             </div>
@@ -170,15 +165,14 @@
 </div>
 
 <script>
-    // 실제 CSV 파일명 정의
+    // 1. 정확한 CSV 파일명 매핑
     const csvFileName = '한국전력공사_배전 정전통계종합 정보_20241231.csv';
 
-    // 간단한 CSV 파서 (쉼표 기준 파싱, 따옴표 처리 생략된 정형 데이터용)
+    // 2. 브라우저용 순수 자바스크립트 CSV 파서
     function parseCSV(text) {
         const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
         if (lines.length === 0) return [];
 
-        // 첫 번째 줄에서 컬럼 추출 (연도, 지역, 일시정전발생건수, 순시순간정전발생건수)
         const headers = lines[0].split(',');
         
         return lines.slice(1).map(line => {
@@ -191,23 +185,23 @@
         });
     }
 
-    // 대시보드 초기화 및 시각화 함수
+    // 3. 데이터를 가져와 화면을 그리는 메인 함수
     async function initDashboard() {
         try {
-            // CSV 파일 가져오기
+            // 자바스크립트 자체 fetch API로 동일 폴더의 CSV 로드
             const response = await fetch(csvFileName);
-            if (!response.ok) throw new Error('파일 로드 실패');
+            if (!response.ok) throw new Error('CSV 파일 로드 실패');
             
             const csvText = await response.text();
             const data = parseCSV(csvText);
 
-            if (data.length === 0) throw new Error('데이터 파싱 오류');
+            if (data.length === 0) throw new Error('데이터 파싱 결과가 비어있음');
 
-            // 화면 전환 (로딩 제거, 메인 콘텐츠 노출)
+            // 로딩 숨기고 본문 표시
             document.getElementById('loading').style.display = 'none';
             document.getElementById('main-content').style.display = 'grid';
 
-            // 데이터 가공 및 정렬 (총 정전건수 합계 기준 내림차순 정렬하여 가독성 업)
+            // 데이터 정렬 및 정수 변환 (열 이름: 지역, 일시정전발생건수, 순시순간정전발생건수)
             const processedData = data.map(item => {
                 const tempCount = parseInt(item['일시정전발생건수']) || 0;
                 const instantCount = parseInt(item['순시순간정전발생건수']) || 0;
@@ -217,12 +211,10 @@
                     instant: instantCount,
                     total: tempCount + instantCount
                 };
-            }).sort((a, b) => b.total - a.total);
+            }).sort((a, b) => b.total - a.total); // 합계 기준 내림차순 정렬
 
-            // 1. 차트 렌더링
+            // 차트와 테이블 그리기
             renderChart(processedData);
-
-            // 2. 테이블 렌더링
             renderTable(processedData);
 
         } catch (error) {
@@ -232,7 +224,7 @@
         }
     }
 
-    // Chart.js를 사용한 그룹 바 차트 시각화
+    // Chart.js 그래프 생성
     function renderChart(data) {
         const ctx = document.getElementById('outageChart').getContext('2d');
         
@@ -248,15 +240,13 @@
                     {
                         label: '일시정전 발생건수',
                         data: tempData,
-                        backgroundColor: '#ef4444', // Red 계열
-                        borderWidth: 0,
+                        backgroundColor: '#ef4444',
                         borderRadius: 4
                     },
                     {
                         label: '순시순간정전 발생건수',
                         data: instantData,
-                        backgroundColor: '#3b82f6', // Blue 계열
-                        borderWidth: 0,
+                        backgroundColor: '#3b82f6',
                         borderRadius: 4
                     }
                 ]
@@ -265,43 +255,17 @@
                 responsive: true,
                 maintainAspectRatio: false,
                 scales: {
-                    x: {
-                        grid: { display: false }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        grid: { color: '#f3f4f6' },
-                        title: {
-                            display: true,
-                            text: '발생 건수'
-                        }
-                    }
-                },
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: { boxWidth: 12, padding: 20 }
-                    },
-                    tooltip: {
-                        padding: 12,
-                        backgroundColor: 'rgba(17, 24, 39, 0.9)',
-                        callbacks: {
-                            footer: (tooltipItems) => {
-                                const index = tooltipItems[0].dataIndex;
-                                const total = data[index].total;
-                                return `총 합계: ${total.toLocaleString()} 건`;
-                            }
-                        }
-                    }
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, grid: { color: '#f3f4f6' } }
                 }
             }
         });
     }
 
-    // HTML 테이블에 데이터 채워넣기
+    // 테이블 표 생성
     function renderTable(data) {
         const tbody = document.getElementById('table-body');
-        tbody.innerHTML = ''; // 초기화
+        tbody.innerHTML = '';
 
         data.forEach(item => {
             const tr = document.createElement('tr');
@@ -309,13 +273,13 @@
                 <td><strong>${item.region}</strong></td>
                 <td class="text-right">${item.temp.toLocaleString()} 건</td>
                 <td class="text-right">${item.instant.toLocaleString()} 건</td>
-                <td class="text-right" style="color: #111827; font-weight: 600;">${item.total.toLocaleString()} 건</td>
+                <td class="text-right" style="font-weight: 600;">${item.total.toLocaleString()} 건</td>
             `;
             tbody.appendChild(tr);
         });
     }
 
-    // 페이지 로드 완료 시 대시보드 실행
+    // 페이지가 로드되면 실행
     window.addEventListener('DOMContentLoaded', initDashboard);
 </script>
 
